@@ -11,6 +11,13 @@ interface Project {
 }
 
 export default [{
+        title: 'Window Skater',
+        technology: ['Csharp', 'Windows'],
+        description: 'A desktop pet that skateboards on windows.',
+        imageSource: Images.WindowSkater,
+        sourceUrl: 'https://github.com/jwl-7/window-skater',
+        downloadUrl: 'https://github.com/jwl-7/window-skater/releases',
+    },{
         title: 'Pacman Cleaner',
         technology: ['TypeScript'],
         description: 'PAC-MAN terminal cleaner. Wakka that terminal clean!',

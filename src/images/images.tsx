@@ -19,6 +19,7 @@ import StickBop from './stickbop-ss.webp'
 import Synthos from './synthos-ss.webp'
 import TrafficTest from './traffic-test-ss.webp'
 import TrafficUnderground from './traffic-underground-ss.webp'
+import WindowSkater from './window-skater-ss.webp'
 import WubbleWords from './wubblewords-ss.webp'
 
 interface ImageComponent {
@@ -47,5 +48,6 @@ export default {
     Synthos,
     TrafficTest,
     TrafficUnderground,
+    WindowSkater,
     WubbleWords
 } satisfies ImageComponent as ImageComponent
