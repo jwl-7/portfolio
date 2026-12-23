@@ -28,6 +28,7 @@
     background-color: var(--terminal-body-color)
     border-bottom-left-radius: var(--card-border-radius)
     border-bottom-right-radius: var(--card-border-radius)
+    overflow-y: auto
     padding: 1rem
 
 .section
@@ -52,6 +53,71 @@
 
 .hidden
     visibility: hidden
+
+.prompt
+    align-items: center
+    cursor: text
+    display: flex
+    gap: 0.6em
+
+    // the block cursor idles until the real caret takes over
+    &:focus-within .idleCursor
+        display: none
+
+.input
+    background: none
+    border: none
+    caret-color: var(--terminal-cursor-color)
+    color: var(--terminal-input-color)
+    flex: 1
+    font-family: var(--terminal-font-family)
+    font-size: var(--terminal-font-size)
+    line-height: inherit
+    min-width: 0
+    outline: none
+    padding: 0
+
+    &::placeholder
+        color: inherit
+        opacity: 0.5
+
+.help
+    margin: 0
+
+    div
+        display: flex
+        gap: 1em
+
+    dt
+        color: var(--terminal-input-color)
+        flex-shrink: 0
+        width: 5em
+
+    dd
+        margin: 0
+
+.projectList
+    display: flex
+    flex-wrap: wrap
+    gap: 2px 1.5em
+    list-style: none
+    margin: 0
+    padding: 0
+
+    a
+        color: inherit
+
+.skateRun
+    display: block
+    overflow: hidden
+    padding-top: 0.6em
+
+    svg
+        animation: skate-across 2.4s ease-in-out both
+        display: block
+        height: 1.4em
+        overflow: visible
+        width: 3.2em
 
 .nowList
     display: flex
@@ -114,6 +180,23 @@
         overflow: visible
         transform-origin: center
         width: 2.3em
+
+// roll across the terminal with a kickflip halfway
+@keyframes skate-across
+    0%
+        margin-left: 0
+        transform: translateY(0) rotateX(0deg)
+    40%
+        transform: translateY(0) rotate(0deg) rotateX(0deg)
+    48%
+        transform: translateY(-0.2em) rotate(-14deg) rotateX(0deg)
+    60%
+        transform: translateY(-0.5em) rotate(0deg) rotateX(360deg)
+    70%
+        transform: translateY(0) rotate(0deg) rotateX(360deg)
+    100%
+        margin-left: calc(100% - 3.2em)
+        transform: translateY(0) rotateX(360deg)
 
 @keyframes pulse
     0%, 100%

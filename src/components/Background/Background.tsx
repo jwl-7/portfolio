@@ -1,5 +1,6 @@
 import styles from './Background.module.sass'
 import { useEffect, useRef } from 'react'
+import Particles from '@components/Particles/Particles'
 import prefersReducedMotion from '@utils/prefersReducedMotion'
 
 export default function Background() {
@@ -38,6 +39,7 @@ export default function Background() {
 
     return (
         <div ref={backgroundRef} className={styles.background}>
+            <Particles />
             <div className={styles.bottom}>
                 <svg className={styles.path} height="644" width="1117" viewBox="0 0 1117 644" fill="none">
                     <path d="M350 644V484L367.5 466.5V402L389 380.5V327.5L364 302.5V247.5L382.5 229C383 229.333 384.2 229.8 385 229C386 228 385.5 227 385 226.5C384.5 226 383 226 382.5 226.5C382 227 381.5 227.5 382.5 228.5C383.3 229.3 384 227.667 384 227" stroke="var(--bg-line)" />

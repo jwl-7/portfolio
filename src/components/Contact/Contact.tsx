@@ -3,7 +3,7 @@ import styles from './Contact.module.sass'
 import { FormEvent, useRef, useState } from 'react'
 import { Fade } from 'react-awesome-reveal'
 
-import emailjs from '@emailjs/browser'
+import burst from '@utils/burst'
 import SvgGitHubLight from '@icons/GitHubLight'
 import SvgLinkedIn from '@icons/LinkedIn'
 
@@ -15,19 +15,28 @@ type SendStatus = 'idle' | 'sending' | 'sent' | 'error'
 
 export default function Contact() {
     const form = useRef<HTMLFormElement>(null)
+    const submitButton = useRef<HTMLButtonElement>(null)
     const [formSubmitted, setFormSubmitted] = useState(false)
     const [status, setStatus] = useState<SendStatus>('idle')
     const formClassName = formSubmitted ? 'submitted' : ''
+
+    const celebrate = () => {
+        const rect = submitButton.current?.getBoundingClientRect()
+        if (rect) burst(rect.left + rect.width / 2, rect.top + rect.height / 2, 32)
+    }
 
     // only clear the form once the email actually goes through
     const sendEmail = async () => {
         if (!form.current) return
         setStatus('sending')
         try {
+            // loaded on demand, it crashes on import when a visitor blocks site data
+            const { default: emailjs } = await import('@emailjs/browser')
             await emailjs.sendForm(SERVICE_ID, TEMPLATE_ID, form.current, API_KEY)
             setStatus('sent')
             setFormSubmitted(false)
             form.current?.reset()
+            celebrate()
         } catch (error) {
             setStatus('error')
             console.error('Email failed to send!', error)
@@ -86,7 +95,7 @@ export default function Contact() {
                                         rows={3}
                                     />
                                 </div>
-                                <button type="submit" disabled={status === 'sending'}>
+                                <button ref={submitButton} type="submit" disabled={status === 'sending'}>
                                     {status === 'sending' ? 'Sending...' : 'Submit'}
                                 </button>
                                 {status === 'sent' && (

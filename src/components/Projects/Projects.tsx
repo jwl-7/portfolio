@@ -20,9 +20,11 @@ export default function Projects() {
                                 technology={project.technology}
                                 description={project.description}
                                 imageSource={project.imageSource}
+                                previewSource={project.previewSource}
                                 sourceUrl={project?.sourceUrl}
                                 downloadUrl={project?.downloadUrl}
                                 liveUrl={project?.liveUrl}
+                                appStoreUrl={project?.appStoreUrl}
                             />
                         )
                     })}

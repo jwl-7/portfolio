@@ -1,13 +1,16 @@
 import Images from '@images/Images'
+import Previews from '@/previews/Previews'
 
-interface Project {
+export interface Project {
     title: string
     technology: string[]
     description: string
     imageSource: string
+    previewSource?: string
     sourceUrl?: string
     downloadUrl?: string
     liveUrl?: string
+    appStoreUrl?: string
 }
 
 export default [{
@@ -40,6 +43,7 @@ export default [{
         technology: ['TypeScript'],
         description: '3D slot machine web-app with procedural animations and sfx.',
         imageSource: Images.FruitSlots,
+        previewSource: Previews.FruitSlots,
         sourceUrl: 'https://github.com/jwl-7/fruit-slots',
         liveUrl: 'https://jwl-7.github.io/fruit-slots/'
     }, {
@@ -79,6 +83,7 @@ export default [{
         technology: ['TypeScript', 'Python'],
         description: 'AI-Assistant for Sound Design.',
         imageSource: Images.Synthos,
+        previewSource: Previews.Synthos,
         sourceUrl: 'https://github.com/jwl-7/synthos/',
         liveUrl: 'https://jwl-7.github.io/synthos/',
     }, {
@@ -86,6 +91,7 @@ export default [{
         technology: ['TypeScript', 'Python'],
         description: 'AI semantic search for EmmyLua library files.',
         imageSource: Images.EmmyLuaSearch,
+        previewSource: Previews.EmmyLuaSearch,
         sourceUrl: 'https://github.com/jwl-7/emmylua-semantic-search',
         liveUrl: 'https://jwl-7.github.io/emmylua-semantic-search/',
     }, {
@@ -100,6 +106,7 @@ export default [{
         technology: ['TypeScript'],
         description: 'Interactive experiment combining generative audio synthesis with dynamic typographic visualization.',
         imageSource: Images.WubbleWords,
+        previewSource: Previews.WubbleWords,
         sourceUrl: 'https://github.com/jwl-7/wubble-words',
         liveUrl: 'https://jwl-7.github.io/wubble-words/',
     }, {
@@ -113,12 +120,13 @@ export default [{
         technology: ['TypeScript', 'React'],
         description: 'Cheatsheet for LeetCode problems and algorithms with a modern glassmorphism design.',
         imageSource: Images.LeetCodeCheatsheet,
+        previewSource: Previews.LeetCodeCheatsheet,
         sourceUrl: 'https://github.com/jwl-7/leetcode-cheatsheet',
         liveUrl: 'https://jwl-7.github.io/leetcode-cheatsheet/',
     }, {
         title: 'LeetCode Themes',
         technology: ['JavaScript', 'Firefox'],
-        description: 'A firefox browser extension a firefox browser extension for customizing the LeetCode editor.',
+        description: 'A firefox browser extension for customizing the LeetCode editor.',
         imageSource: Images.LeetCodeThemes,
         sourceUrl: 'https://github.com/jwl-7/leetcode-themes',
         downloadUrl: 'https://addons.mozilla.org/en-US/firefox/addon/leetcode-themes/'
@@ -158,6 +166,7 @@ export default [{
         technology: ['JavaScript'],
         description: 'An interactive web-app for learning nades in CS:GO.',
         imageSource: Images.NadeSpace,
+        previewSource: Previews.NadeSpace,
         sourceUrl: 'https://github.com/jwl-7/nade.space',
         liveUrl: 'https://jwl-7.github.io/nade.space/',
 }] satisfies Project[] as Project[]

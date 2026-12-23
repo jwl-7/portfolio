@@ -5,15 +5,30 @@
     box-shadow: var(--card-box-shadow)
     display: flex
     flex-direction: column
+    position: relative
     transition-property: var(--style-transition-property)
     transition-duration: var(--style-transition-duration)
 
     @media (hover: hover) and (pointer: fine)
         &:hover
-            transform: translateY(-4px)
+            transform: perspective(900px) translateY(-4px) rotateX(var(--rx, 0deg)) rotateY(var(--ry, 0deg))
             box-shadow: var(--card-box-shadow-hover)
             border-color: var(--card-border-hover-color)
             --screen-glow-spread: 12px
+
+        &:hover::after
+            opacity: 1
+
+    // glare that follows the pointer
+    &::after
+        background: radial-gradient(circle 260px at var(--gx, 50%) var(--gy, 50%), rgba(255, 255, 255, 0.14), transparent)
+        border-radius: inherit
+        content: ''
+        inset: 0
+        opacity: 0
+        pointer-events: none
+        position: absolute
+        transition: opacity var(--style-transition-duration)
 
 .cardContent
     display: flex
@@ -39,7 +54,21 @@
     font-size: var(--card-font-size)
 
 .cardButtons
+    align-items: center
     display: flex
     flex-wrap: wrap
     gap: 12px
     margin-top: auto
+
+.appStoreBadge
+    display: inline-flex
+    transition: transform var(--style-transition-duration)
+
+    &:active
+        transform: scale(0.96)
+
+    // Apple's artwork, 40px is their minimum height
+    img
+        display: block
+        height: 40px
+        width: auto

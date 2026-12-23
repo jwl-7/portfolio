@@ -16,6 +16,18 @@ const BOOST_SPEED = 14
 const LOOKAHEAD = 1.8
 const MAX_TRAFFIC = 9
 
+// manual driving
+const BRAKE_SPEED = 5
+const CRASH_SECONDS = 1.2
+const GRACE_SECONDS = 1.5
+const IDLE_SECONDS = 5
+const SWIPE_PX = 24
+const METERS_PER_LANE = 3.7
+const BEST_SCORE_KEY = 'highway-best'
+
+// dispatched on window to put a visitor behind the wheel
+export const DRIVE_EVENT = 'highwayDrive'
+
 // muscle car paint jobs, one picked per page load
 const PLAYER_PAINTS = [
     { body: '#e8343f', stripe: '#f8f9fa' },
@@ -45,6 +57,20 @@ const laneCenter = (lane: number): number => SHOULDER + lane + 0.5
 const laneAt = (x: number): number => Math.max(0, Math.min(LANES - 1, Math.round(x - SHOULDER - 0.5)))
 const random = (min: number, max: number): number => min + Math.random() * (max - min)
 
+// storage throws when a visitor blocks site data, the best score just won't stick
+const loadBest = (): number => {
+    try {
+        return Number(localStorage.getItem(BEST_SCORE_KEY)) || 0
+    } catch {
+        return 0
+    }
+}
+const storeBest = (score: number) => {
+    try {
+        localStorage.setItem(BEST_SCORE_KEY, String(score))
+    } catch { /* not worth interrupting the drive */ }
+}
+
 export default function Highway() {
     const canvasRef = useRef<HTMLCanvasElement>(null)
 
@@ -61,7 +87,18 @@ export default function Highway() {
         let boostTimeout = 0
         let frame = 0
         let lastTime = 0
-        let isVisible = false
+
+        let isManual = false
+        let distance = 0
+        let best = loadBest()
+        let crashTimer = 0
+        let graceTimer = 0
+        let idleTimer = 0
+        let swipeStart: number | null = null
+        let hasSwiped = false
+        const hasFinePointer = window.matchMedia('(hover: hover) and (pointer: fine)').matches
+        const heldKeys = new Set<string>()
+        const reducedMotion = prefersReducedMotion()
 
         const traffic: Car[] = []
         let paintIndex = Math.floor(Math.random() * PLAYER_PAINTS.length)
@@ -118,7 +155,80 @@ export default function Highway() {
             })
         }
 
+        const isHeld = (...keys: string[]): boolean => keys.some(key => heldKeys.has(key))
+
+        const movePlayer = (dt: number) => {
+            const lateralSpeed = (laneCenter(player.lane) - player.x) * 7
+            player.x += lateralSpeed * dt
+            player.tilt = Math.max(-0.25, Math.min(0.25, lateralSpeed * 0.035))
+        }
+
+        const steer = (direction: number) => {
+            idleTimer = 0
+            player.lane = Math.max(0, Math.min(LANES - 1, player.lane + direction))
+        }
+
+        const score = (): number => Math.floor(distance * METERS_PER_LANE)
+
+        const saveBest = () => {
+            if (score() <= best) return
+            best = score()
+            storeBest(best)
+        }
+
+        const crash = () => {
+            saveBest()
+            distance = 0
+            crashTimer = CRASH_SECONDS
+            player.speed = 2
+
+            // clear some room to recover
+            for (let i = traffic.length - 1; i >= 0; i--) {
+                if (Math.abs(traffic[i].y - playerY()) < 2.5) traffic.splice(i, 1)
+            }
+        }
+
+        const updateManual = (dt: number) => {
+            idleTimer = heldKeys.size ? 0 : idleTimer + dt
+            if (idleTimer > IDLE_SECONDS) {
+                exitManual()
+                return
+            }
+
+            // no scoring or crashing again until the last crash wears off
+            if (crashTimer > 0) {
+                crashTimer -= dt
+                return
+            }
+            distance += player.speed * dt
+            graceTimer -= dt
+            if (graceTimer > 0) return
+
+            // hitboxes are a little forgiving
+            const hasHit = traffic.some(car =>
+                Math.abs(laneCenter(car.lane) - player.x) < (CAR_WIDTH + PLAYER_WIDTH) / 2 * 0.85
+                && Math.abs(car.y - playerY()) < (CAR_LENGTH + PLAYER_LENGTH) / 2 * 0.92
+            )
+            if (hasHit) crash()
+        }
+
         const updatePlayer = (dt: number) => {
+            if (isManual) {
+                let targetSpeed = isHeld('ArrowUp', 'w') ? BOOST_SPEED
+                    : isHeld('ArrowDown', 's') ? BRAKE_SPEED
+                    : CRUISE_SPEED
+
+                // the autopilot tailgates, so keep braking for a moment after handing over the wheel
+                if (graceTimer > 0) {
+                    const leader = findLeader(player.lane, playerY(), PLAYER_LENGTH, false)
+                    if (leader.gap < 1.4) targetSpeed = Math.min(targetSpeed, leader.speed)
+                    if (leader.gap < 0.25) player.speed = Math.min(player.speed, leader.speed)
+                }
+                player.speed += (targetSpeed - player.speed) * Math.min(1, dt * 3)
+                movePlayer(dt)
+                return
+            }
+
             const y = playerY()
             const leader = findLeader(player.lane, y, PLAYER_LENGTH, false)
             player.cooldown -= dt
@@ -146,10 +256,7 @@ export default function Highway() {
             const targetSpeed = current.gap < 1.4 ? Math.min(desiredSpeed, current.speed) : desiredSpeed
             player.speed += (targetSpeed - player.speed) * Math.min(1, dt * 3)
             if (current.gap < 0.25) player.speed = Math.min(player.speed, current.speed)
-
-            const lateralSpeed = (laneCenter(player.lane) - player.x) * 7
-            player.x += lateralSpeed * dt
-            player.tilt = Math.max(-0.25, Math.min(0.25, lateralSpeed * 0.035))
+            movePlayer(dt)
         }
 
         const updateTraffic = (dt: number) => {
@@ -176,6 +283,7 @@ export default function Highway() {
             scroll = (scroll + player.speed * dt) % 1.5
             updatePlayer(dt)
             updateTraffic(dt)
+            if (isManual) updateManual(dt)
         }
 
         const drawRoad = () => {
@@ -324,10 +432,48 @@ export default function Highway() {
             ctx.restore()
         }
 
+        const drawLabel = (text: string, x: number, y: number, align: CanvasTextAlign, size: number = 13) => {
+            ctx.font = `${size}px firacode, monospace`
+            ctx.textAlign = align
+            ctx.textBaseline = 'middle'
+            const width = ctx.measureText(text).width + size * 1.4
+            const height = size * 2
+            const left = align === 'left' ? x : align === 'right' ? x - width : x - width / 2
+
+            ctx.fillStyle = 'rgba(20, 22, 35, 0.8)'
+            ctx.beginPath()
+            ctx.roundRect(left, y - height / 2, width, height, 6)
+            ctx.fill()
+            ctx.fillStyle = '#e9ecef'
+            ctx.textAlign = 'center'
+            ctx.fillText(text, left + width / 2, y + 1)
+        }
+
+        const drawHud = () => {
+            const width = ROAD_WIDTH * unit
+            const height = viewHeight * unit
+            if (!isManual) {
+                drawLabel(hasFinePointer ? 'click to drive' : 'tap to drive', width / 2, height - 24, 'center')
+                return
+            }
+
+            if (crashTimer > 0) {
+                if (!reducedMotion) {
+                    ctx.fillStyle = `rgba(255, 77, 77, ${crashTimer / CRASH_SECONDS * 0.45})`
+                    ctx.fillRect(0, 0, width, height)
+                }
+                drawLabel('CRASH!', width / 2, height * 0.4, 'center', 26)
+            }
+            drawLabel(`${score()}m`, 12, 26, 'left')
+            drawLabel(`best ${Math.max(best, score())}m`, width - 12, 26, 'right')
+            drawLabel(hasFinePointer ? '← → steer  ↑ ↓ speed  esc' : 'tap a side or swipe', width / 2, height - 24, 'center', 11)
+        }
+
         const draw = () => {
             drawRoad()
             for (const car of traffic) drawCar(laneCenter(car.lane), car.y, car.color)
             drawPlayer()
+            drawHud()
         }
 
         const resize = () => {
@@ -344,9 +490,10 @@ export default function Highway() {
         const loop = (time: number) => {
             const dt = Math.min((time - lastTime) / 1000, 0.05)
             lastTime = time
+            // queued first, so an update that ends the drive can still cancel it
+            frame = requestAnimationFrame(loop)
             update(dt)
             draw()
-            frame = requestAnimationFrame(loop)
         }
 
         const start = () => {
@@ -360,7 +507,27 @@ export default function Highway() {
             frame = 0
         }
 
-        const reducedMotion = prefersReducedMotion()
+        const enterManual = () => {
+            if (isManual) return
+            isManual = true
+            distance = 0
+            crashTimer = 0
+            graceTimer = GRACE_SECONDS
+            idleTimer = 0
+            start()
+        }
+
+        const exitManual = () => {
+            if (!isManual) return
+            saveBest()
+            isManual = false
+            heldKeys.clear()
+            if (reducedMotion) {
+                stop()
+                draw()
+            }
+        }
+
         const resizeObserver = new ResizeObserver(resize)
         resizeObserver.observe(canvas)
 
@@ -370,17 +537,18 @@ export default function Highway() {
         draw()
 
         const visibilityObserver = new IntersectionObserver(([entry]) => {
-            isVisible = entry.isIntersecting
-            if (isVisible && !reducedMotion) start()
-            else stop()
+            if (!entry.isIntersecting) {
+                exitManual()
+                stop()
+            } else if (!reducedMotion) start()
         })
         visibilityObserver.observe(canvas)
 
-        // hover boosts with a mouse, a tap boosts for a couple seconds on touch
+        // hovering with a mouse boosts the autopilot
         const boostFor = (ms: number) => {
             isBoosting = true
             clearTimeout(boostTimeout)
-            if (ms) boostTimeout = window.setTimeout(() => isBoosting = false, ms)
+            if (ms) boostTimeout = window.setTimeout(() => { isBoosting = false }, ms)
         }
         const boost = (event: PointerEvent) => {
             if (event.pointerType === 'mouse') boostFor(0)
@@ -388,16 +556,77 @@ export default function Highway() {
         const unboost = (event: PointerEvent) => {
             if (event.pointerType === 'mouse') boostFor(300)
         }
-        // a click or tap repaints the car, and a tap also gives touch users the boost
-        const tapBoost = (event: PointerEvent) => {
+
+        // a click takes the wheel and repaints the car, then taps steer toward the side they land on
+        const handleClick = (event: MouseEvent) => {
+            if (hasSwiped) {
+                hasSwiped = false
+                return
+            }
+            if (isManual && !hasFinePointer) {
+                const x = (event.clientX - canvas.getBoundingClientRect().left) / unit
+                steer(x < player.x ? -1 : 1)
+                return
+            }
             paintIndex = (paintIndex + 1) % PLAYER_PAINTS.length
-            if (reducedMotion) draw()
-            if (event.pointerType !== 'mouse') boostFor(2000)
+            enterManual()
+        }
+
+        const startSwipe = (event: PointerEvent) => {
+            swipeStart = event.pointerType === 'mouse' ? null : event.clientX
+            hasSwiped = false
+        }
+        const endSwipe = (event: PointerEvent) => {
+            const moved = swipeStart === null ? 0 : event.clientX - swipeStart
+            swipeStart = null
+            if (!isManual || Math.abs(moved) < SWIPE_PX) return
+            hasSwiped = true
+            steer(Math.sign(moved))
+        }
+
+        const handleKeyDown = (event: KeyboardEvent) => {
+            if (event.ctrlKey || event.metaKey || event.altKey) return
+            const key = event.key.length === 1 ? event.key.toLowerCase() : event.key
+
+            if (!isManual) {
+                if (event.repeat || (key !== 'Enter' && key !== ' ')) return
+                event.preventDefault()
+                enterManual()
+                return
+            }
+            if (key === 'Escape') {
+                exitManual()
+                return
+            }
+            // space would scroll the road out from under the driver
+            if (key === ' ') event.preventDefault()
+            if (!['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'a', 'd', 'w', 's'].includes(key)) return
+
+            event.preventDefault()
+            heldKeys.add(key)
+            if (event.repeat) return
+            if (key === 'ArrowLeft' || key === 'a') steer(-1)
+            if (key === 'ArrowRight' || key === 'd') steer(1)
+        }
+        const handleKeyUp = (event: KeyboardEvent) => {
+            heldKeys.delete(event.key.length === 1 ? event.key.toLowerCase() : event.key)
+        }
+
+        const handleDrive = () => {
+            canvas.scrollIntoView({ block: 'center', behavior: reducedMotion ? 'auto' : 'smooth' })
+            canvas.focus({ preventScroll: true })
+            enterManual()
         }
 
         canvas.addEventListener('pointerenter', boost)
         canvas.addEventListener('pointerleave', unboost)
-        canvas.addEventListener('pointerdown', tapBoost)
+        canvas.addEventListener('pointerdown', startSwipe)
+        canvas.addEventListener('pointerup', endSwipe)
+        canvas.addEventListener('click', handleClick)
+        canvas.addEventListener('keydown', handleKeyDown)
+        canvas.addEventListener('keyup', handleKeyUp)
+        canvas.addEventListener('blur', exitManual)
+        window.addEventListener(DRIVE_EVENT, handleDrive)
 
         return () => {
             stop()
@@ -406,7 +635,13 @@ export default function Highway() {
             visibilityObserver.disconnect()
             canvas.removeEventListener('pointerenter', boost)
             canvas.removeEventListener('pointerleave', unboost)
-            canvas.removeEventListener('pointerdown', tapBoost)
+            canvas.removeEventListener('pointerdown', startSwipe)
+            canvas.removeEventListener('pointerup', endSwipe)
+            canvas.removeEventListener('click', handleClick)
+            canvas.removeEventListener('keydown', handleKeyDown)
+            canvas.removeEventListener('keyup', handleKeyUp)
+            canvas.removeEventListener('blur', exitManual)
+            window.removeEventListener(DRIVE_EVENT, handleDrive)
         }
     }, [])
 
@@ -415,8 +650,9 @@ export default function Highway() {
             <canvas
                 ref={canvasRef}
                 className={styles.highway}
-                role="img"
-                aria-label="Animated top-down view of a car weaving through highway traffic"
+                role="application"
+                aria-label="Top-down highway driving game. Press Enter to drive, arrow keys to steer and change speed, Escape to stop."
+                tabIndex={0}
             />
         </div>
     )

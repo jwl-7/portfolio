@@ -1,4 +1,5 @@
 import _2Real from './2real-ss.webp'
+import AppStoreBadge from './app-store-badge.svg'
 import AppleMusicDiscordStatus from './applemusic-discord-status-ss.webp'
 import BlenderAssettoCorsaTools from './blender-actools-ss.webp'
 import CodeGrind from './codegrind-ss.webp'
@@ -28,6 +29,7 @@ interface ImageComponent {
 
 export default {
     _2Real,
+    AppStoreBadge,
     AppleMusicDiscordStatus,
     BlenderAssettoCorsaTools,
     CodeGrind,

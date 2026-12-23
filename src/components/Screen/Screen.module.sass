@@ -25,9 +25,57 @@
         height: 24px
         width: calc(100% - 5px)
 
-.screen
+.display
     aspect-ratio: 8 / 5
     border: 2px solid var(--screen-bezel-color)
     border-radius: 10px 10px 0 0
-    height: auto
+    margin-bottom: 6px
+    overflow: hidden
+    position: relative
     width: 100%
+
+    // power-on sweep, plays once each time the screen wakes up
+    &::after
+        background: linear-gradient(transparent, rgba(255, 255, 255, 0.35) 48%, rgba(255, 255, 255, 0.7) 50%, rgba(255, 255, 255, 0.35) 52%, transparent)
+        content: ''
+        inset: 0
+        opacity: 0
+        pointer-events: none
+        position: absolute
+
+.screen
+    display: block
+    height: 100%
+    inset: 0
+    position: absolute
+    width: 100%
+
+.preview
+    object-fit: cover
+    opacity: 0
+    transition: opacity 300ms ease
+
+    &.playing
+        opacity: 1
+
+@media (prefers-reduced-motion: no-preference)
+    .pan
+        transition: transform 600ms ease
+
+    .active .pan
+        transform: scale(1.18) translate(-3%, -4%)
+        transition: transform 7s ease-out
+
+    .active::after
+        animation: power-on 550ms ease-out
+
+@keyframes power-on
+    0%
+        opacity: 1
+        transform: scaleY(0.02)
+    35%
+        opacity: 0.8
+        transform: scaleY(0.6)
+    100%
+        opacity: 0
+        transform: scaleY(1) translateY(60%)

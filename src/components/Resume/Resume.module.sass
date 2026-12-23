@@ -59,7 +59,13 @@
     svg
         flex-shrink: 0
         height: 2.7em
+        transition: transform 200ms ease, filter 200ms ease
         width: 2.7em
+
+    @media (hover: hover) and (pointer: fine)
+        li:hover svg
+            filter: drop-shadow(0 0 8px var(--screen-glow-color))
+            transform: translateY(-3px) scale(1.1)
 
 // stands in for an icon on skills that don't have one
 .bullet
